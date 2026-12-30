@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.audio_cache/
+config.json
+config/push_subs.json
+config/vapid_private.pem
+profiles/*/avatar.png
+web/avatars/uploads/
+web/voices/uploads/

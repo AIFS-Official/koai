@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>Ko〜AI</title>
+<style>
+  :root { --bg:#000; --ink:#efe6f2; --accent:#b48ae0; --ok:#7de3a4; --bad:#ff7a90; --dim:#8a7f96; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:var(--bg); color:var(--ink);
+    font-family:ui-sans-serif,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+    font-variant-numeric:tabular-nums; overflow:hidden;
+    -webkit-user-select:none; user-select:none; }
+  #app { display:flex; flex-direction:column; height:100%; }
+  @media (orientation:landscape) { #app { flex-direction:row; } }
+  #app::-webkit-scrollbar, #info::-webkit-scrollbar { display:none; }
+  #app, #info { scrollbar-width:none; }
+
+  /* ── 代理欄 (agent stage: always a perfect square, image never stretches) ── */
+  #agent { flex:0 0 auto; width:100vw; height:100vw; max-height:100%;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:1.6vmin; padding:3vmin 2vmin; overflow:hidden; position:relative; }
+  @media (orientation:landscape) { #agent { width:100vh; height:100vh; max-width:100%; } }
+  #info { scroll-snap-align:start; }
+  .only-l { display:inline; } .only-p { display:none; }
+  @media (orientation:portrait) { .only-l { display:none; } .only-p { display:inline; } #agent { scroll-snap-align:start; } }
+  #badge { width:68vmin; aspect-ratio:1; border-radius:50%; flex:none;   /* 68% of the square stage; flex never squishes it */
+    background:radial-gradient(circle at 35% 30%, #2a1e3d, #000 70%);
+    border:2px solid var(--accent); display:flex; align-items:center; justify-content:center;
+    font-size:14vmin; transition:box-shadow .8s, filter .8s, opacity 2s; position:relative; overflow:hidden; }
+  /* 上線前的臉：一顆 Siri 式的活光球——canvas 繪製，狀態決定呼吸/翻湧速度 */
+  #orbcv { position:absolute; inset:0; width:100%; height:100%; border-radius:50%;
+    filter:blur(9px) saturate(1.25); }
+  /* 正式臉：profile.avatar 有圖就蓋在光球上（圓窗內等比裁切，不拉扯） */
+  #faceimg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+    border-radius:50%; z-index:1; }
+  #glyph { position:absolute; right:4%; bottom:4%; font-size:3.2vmin; color:var(--accent); z-index:2;
+    background:rgba(11,7,16,.65); border:1px solid var(--accent); border-radius:50%;
+    width:5.4vmin; height:5.4vmin; display:flex; align-items:center; justify-content:center; }
+
+  body[data-state="idle"] #badge, body[data-state="asleep"] #badge { animation:breathe 5s ease-in-out infinite; }
+  @keyframes breathe { 0%,100%{transform:scale(1)} 50%{transform:scale(1.03)} }
+  body[data-state="asleep"] #badge { opacity:.35; filter:grayscale(1); }
+
+  #name { font-size:clamp(24px,6vmin,46px); letter-spacing:.32em; color:var(--dim); font-weight:600; }
+  #mood { font-size:clamp(15px,2.6vmin,22px); color:var(--accent); min-height:1.2em; }
+  #hint { font-size:clamp(12px,1.9vmin,16px); color:#6f6480; text-align:center; line-height:1.7; }
+
+  body[data-state="thinking"] #badge { box-shadow:0 0 12vmin 2vmin color-mix(in srgb, var(--accent) 55%, transparent); }
+  body[data-state="talking"]  #badge { box-shadow:0 0 16vmin 4vmin color-mix(in srgb, var(--ok) 50%, transparent); }
+  body[data-state="affection"]#badge { box-shadow:0 0 14vmin 3vmin color-mix(in srgb, #ff9ecb 55%, transparent); }
+  body[data-state="alarm"]    #badge { box-shadow:0 0 14vmin 3vmin color-mix(in srgb, var(--bad) 60%, transparent); animation:pulse 1s infinite alternate; }
+  @keyframes pulse { from{filter:brightness(1);} to{filter:brightness(1.5);} }
+
+  /* ── 資訊欄 (info column: snap card stream) ── */
+  #info { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding-bottom:calc(env(safe-area-inset-bottom,0px) + 2.2vmin);
+    scroll-snap-type:y mandatory; border-left:1px solid #241a30; }
+  @media (orientation:portrait) { #info { border-left:none; border-top:1px solid #241a30; } }
+  /* 豎屏＝上(方枱)下(資訊)兩枱；每枱自身是橫向翻頁機（←→ 換代理 / ←→ 換資訊卡） */
+  @media (orientation:portrait) {
+    #info { display:flex; flex-direction:row; overflow-x:auto; overflow-y:hidden;
+      scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; }
+    #info .card { flex:0 0 100%; min-height:0; }
+  }
+  .card { scroll-snap-align:start; min-height:100%; display:flex; flex-direction:column;
+    padding:3vmin; gap:2vmin; }
+  .ttl { font-size:clamp(18px,3.4vmin,26px); letter-spacing:.3em; color:var(--dim); }
+  #sub { min-height:5vmin; font-size:clamp(24px,min(6vmin,5.2vh),44px); line-height:1.55; word-break:break-word;
+    -webkit-user-select:text; user-select:text;
+    text-shadow:0 0 3vmin color-mix(in srgb, var(--accent) 70%, transparent); }
+  #log { flex:1; overflow-y:auto; font-size:clamp(17px,3vmin,24px); color:var(--dim); line-height:1.8;
+    -webkit-user-select:text; user-select:text; }
+  #sayhint { font-size:clamp(12.5px,2vmin,17px); color:#6f6480; padding:1vmin 0; }
+  .bignum { font-size:clamp(84px,30vmin,170px); font-weight:100; letter-spacing:.02em;
+    font-variant-numeric:tabular-nums; line-height:1.05; text-align:center; white-space:nowrap;
+    text-shadow:0 0 6vmin color-mix(in srgb, var(--accent) 45%, transparent); }
+  .cln { animation:tick 2s steps(1) infinite; }   /* the colon breathes like a real clock */
+  @keyframes tick { 0%,60% {opacity:1;} 61%,100% {opacity:.15;} }
+  #c-time, #c-wthr, #c-cal { justify-content:center; align-items:center; gap:2.6vmin; text-align:center; }
+  .hero2 { font-size:clamp(60px,22vmin,124px); font-weight:100; font-variant-numeric:tabular-nums;
+    line-height:1.05; text-shadow:0 0 6vmin color-mix(in srgb, var(--accent) 45%, transparent); }
+  #c-cal .ev { font-size:clamp(18px,3.6vmin,26px); line-height:1.9; }
+  #c-cal .ev b { color:var(--accent); font-weight:400; margin-right:.6em; }
+  .sub2 { font-size:clamp(18px,3.6vmin,26px); color:var(--dim); line-height:1.7; }
+  .more { font-size:clamp(12px,1.8vmin,16px); color:#6f6480; text-align:center; }
+
+  /* ── 毛玻璃 overlays ── */
+  .glass { position:fixed; inset:0; z-index:8;
+    background:rgba(11,7,16,.55); -webkit-backdrop-filter:blur(16px) saturate(1.2);
+    backdrop-filter:blur(16px) saturate(1.2);
+    display:flex; flex-direction:column; padding:calc(4vmin + env(safe-area-inset-top)) 5vmin 4vmin;
+    transition:transform .35s cubic-bezier(.3,1.2,.4,1); }
+  #histo { transform:translateY(-102%); } #histo.open { transform:none; }
+  #sheet { position:fixed; inset:0; z-index:9; background:#000; transform:translateY(101%); transition:transform .3s ease; display:flex; flex-direction:column; }
+  #sheet.open { transform:none; }
+  #sheetbar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-bottom:1px solid #241a30; touch-action:none; }
+  #sheetstatus { font-size:14px; }
+  #sheetclose { background:none; border:1px solid #3a2b4d; color:#cbbde0; border-radius:8px; padding:6px 14px; font-size:14px; }
+  #sheetframe { flex:1; width:100%; border:0; background:#000; }
+  .glass h3 { font-size:3vmin; color:var(--accent); letter-spacing:.3em; margin-bottom:2vmin; }
+  #histlist { flex:1; overflow-y:auto; font-size:clamp(15.5px,2.8vmin,20px); line-height:1.9; -webkit-user-select:text; user-select:text; }
+  .ov { color:var(--ok); } .xv { color:var(--bad); }
+  .latbtn { background:transparent; border:1px solid var(--dim); color:var(--dim); border-radius:1.4vmin;
+    font-size:clamp(13px,2vmin,16px); margin-left:2vmin; padding:.4vmin 1.6vmin; cursor:pointer; }
+  .closer::before { content:"▼ "; }
+  .closer { text-align:center; font-size:clamp(14px,2.4vmin,18px); color:var(--dim); padding:2vmin 0; }
+  .lbar { position:relative; height:7px; border-radius:4px; background:#20202a; overflow:hidden; margin:4px 0 10px; }
+  .lbar { background:#262633; }
+  .lbar i { position:absolute; inset:0 auto 0 0; border-radius:4px; transition:width .6s; }
+  .lbar.lv-ok i   { background:linear-gradient(90deg,#3ddc97,#7ce7b0); box-shadow:0 0 6px rgba(61,220,151,.55); }
+  .lbar.lv-warn i { background:linear-gradient(90deg,#ffb347,#ffd36b); box-shadow:0 0 6px rgba(255,179,71,.55); }
+  .lbar.lv-hot i  { background:linear-gradient(90deg,#ff4d6d,#ff8aa0); box-shadow:0 0 9px rgba(255,77,109,.75); }
+  .lgpu { display:grid; grid-template-columns:1fr 1fr; gap:2px 14px; margin-top:6px; }
+  .lgpu > div { font-size:clamp(11px,1.8vmin,13px); color:#b9aec4; }
+  .lgpu .gbar { height:5px; margin:2px 0 6px; }
+                 opacity:.45; border:2px solid transparent; transition:.15s; }
+  #toconf { color:var(--accent); font-size:clamp(15px,2.6vmin,19px); text-align:center; padding:1vmin; }
+  #edge-top, #edge-bot { position:fixed; left:0; right:0; height:22px; z-index:7; }
+  #edge-top { top:0; } #edge-bot { bottom:0; }
+  /* grabber pills: sleep invisible, wake on boot/touch, fade after use (iOS sheet idiom) */
+  #pill-top, #pill-bot { position:fixed; left:0; right:0; margin:0 auto; width:120px; height:26px;
+    z-index:8; opacity:0; pointer-events:none; transition:opacity .7s ease; }
+  #pill-top { top:calc(env(safe-area-inset-top,0px) + 4px); }
+  #pill-bot { bottom:calc(env(safe-area-inset-bottom,0px) + 2px); }
+  #pill-top::before, #pill-bot::before { content:""; position:absolute; left:50%; top:50%;
+    transform:translate(-50%,-50%); width:38px; height:5px; border-radius:3px; background:rgba(255,255,255,.5); }
+  #pill-top.awake, #pill-bot.awake { opacity:1; pointer-events:auto; }
+
+  #ver { position:fixed; bottom:1.2vmin; left:2vmin; font-size:clamp(10px,1.6vmin,12px); color:#3a3442; z-index:9; }
+
+  #cam { position:fixed; inset:0; background:#000; display:none; flex-direction:column;
+    align-items:center; justify-content:center; gap:3vmin; z-index:10; }
+  #vid { width:min(92vw,120vh); border-radius:3vmin; border:1px solid var(--accent); }
+  #camclose { background:transparent; border:1px solid var(--dim); color:var(--ink);
+    border-radius:2vmin; font-size:3vmin; padding:1.5vmin 6vmin; cursor:pointer; }
+
+  #wash { position:fixed; inset:0; z-index:20; pointer-events:none; opacity:0;
+    background:radial-gradient(circle at center, color-mix(in srgb, var(--accent) 80%, transparent), var(--bg));
+    transition:opacity .45s; }
+</style>
+</head>
+<body data-state="idle">
+<div id="app">
+  <section id="agent">
+    <div id="name">KO〜AI</div>
+    <div id="badge"><canvas id="orbcv"></canvas><img id="faceimg" alt="" hidden><span id="glyph">◔</span></div>
+    <div id="mood"></div>
+
+  </section>
+  <section id="info">
+    <div class="card" id="c-chat">
+      <div id="sub"></div>
+      <div id="log"></div>
+    </div>
+    <div class="card" id="c-time">
+      <div class="bignum" id="clock">--:--</div>
+      <div class="sub2" id="today"></div>
+    </div>
+    <div class="card" id="c-wthr">
+      <div id="wt" class="sub2" data-i18n="wx_noconn"></div>
+    </div>
+    <div class="card" id="c-cal">
+      <div id="calbody" class="sub2" data-i18n="cal_noconn"></div>
+    </div>
+    <div class="card" id="c-load">
+      <div id="loadbody" class="sub2" data-i18n="loading"></div>
+    </div>
+    <div class="card" id="c-perf">
+      <div id="perfbody" class="sub2" data-i18n="loading"></div>
+    </div>
+  </section>
+</div>
+  <div id="pill-top" aria-label="chat history"></div>
+  <div id="pill-bot" aria-label="settings"></div>
+  <div id="edge-top"></div><div id="edge-bot"></div>
+<div id="histo" class="glass"><div style="display:flex;justify-content:space-between;align-items:center">
+  <h3 data-i18n="chatlog"></h3>
+  <button id="clearhist" style="background:none;border:1px solid #3a2b4d;color:#cbbde0;border-radius:8px;padding:6px 12px;font-size:13px;min-height:34px"></button></div><div id="histlist"></div><div class="closer" data-i18n="collapse"></div></div>
+<div id="sheet"><div id="sheetbar"><span id="sheetstatus">…</span><button id="sheetclose" data-i18n="back_her"></button></div>
+  <iframe id="sheetframe" title="Ko〜AI"></iframe></div>
+<span id="ver">v0.6.2</span>
+<div id="wash"></div>
+<div id="cam">
+  <video id="vid" playsinline muted></video>
+  <button id="camclose" data-i18n="close_eyes"></button>
+</div>
+<script>window.onerror=function(m,s,l){document.title="ERR:"+m+" @"+s+":"+l};
+window.addEventListener("unhandledrejection", e => document.title = "REJ:" + (e.reason && e.reason.message || e.reason));</script>
+<script src="/i18n.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

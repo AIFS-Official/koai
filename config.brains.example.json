@@ -1,0 +1,9 @@
+{
+  "brains": {
+    "hermes": {
+      "type": "cli",
+      "timeout": 90,
+      "cmd": "hermes chat -Q --oneshot --continue {session} --create-if-missing -q {user}"
+    }
+  }
+}

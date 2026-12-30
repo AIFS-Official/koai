@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Ko〜AI</title>
+<style>
+  :root { --bg:#000; --card:#0d0d12; --line:#22222b; --ink:#efe6f2; --dim:#8a7f96;
+          --accent:#b48ae0; --ok:#7de3a4; --bad:#ff7a90; }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { background:var(--bg); color:var(--ink); padding:4vmin 4vmin calc(18vmin + env(safe-area-inset-bottom));
+         max-width:640px; margin:0 auto; font-variant-numeric:tabular-nums;
+         font-family:ui-sans-serif,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; }
+  header { display:flex; align-items:center; gap:3vmin; margin-bottom:3vmin; }
+  header img { width:12vmin; height:12vmin; border-radius:50%; object-fit:cover; border:2px solid var(--accent); }
+  header .who h1 { font-size:clamp(19px,3.4vmin,26px); letter-spacing:.12em; }
+  header .who a { color:var(--accent); text-decoration:none; font-size:clamp(13px,2.2vmin,15px); }
+  ::-webkit-scrollbar { width:6px; }
+  ::-webkit-scrollbar-thumb { background:#2a2a33; border-radius:3px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  html { scrollbar-width:thin; scrollbar-color:#2a2a33 transparent; }
+  #health { font-size:clamp(14px,2.4vmin,16px); padding:2.4vmin 3vmin; border-radius:14px;
+            background:var(--card); border:1px solid var(--line); margin-bottom:3vmin; }
+  #health.ok  { color:var(--ok); }
+  #health.bad { color:var(--bad); border-color:#3a1524; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px;
+          padding:3.2vmin; margin-bottom:3vmin; }
+  .card > h2 { font-size:clamp(16px,2.8vmin,20px); margin-bottom:2.4vmin; display:flex; align-items:center; gap:2vmin; }
+  select, input { width:100%; background:#141419; border:1px solid var(--line); border-radius:12px;
+                  color:var(--ink); font-size:clamp(16px,2.6vmin,18px); padding:1.6vmin 2.2vmin; outline:none;
+                  min-height:48px; }
+  select:focus, input:focus { border-color:var(--accent); }
+  select { appearance:none; background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),
+           linear-gradient(135deg,var(--dim) 50%,transparent 50%); background-position:calc(100% - 22px) 50%,calc(100% - 14px) 50%;
+           background-size:8px 8px; background-repeat:no-repeat; }
+  label { display:block; font-size:clamp(13px,2.2vmin,15px); color:var(--dim); margin:2.4vmin 0 .8vmin; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--dim); flex:none; }
+  .dot.ok { background:var(--ok); box-shadow:0 0 8px var(--ok); }
+  .dot.bad { background:var(--bad); box-shadow:0 0 8px var(--bad); }
+  .tag { font-size:clamp(11px,1.9vmin,13px); padding:.4vmin 1.4vmin; border-radius:8px;
+         background:#12301f; color:var(--ok); flex:none; }
+  .tag.out { background:#331226; color:var(--bad); }
+  details { border-top:1px solid var(--line); }
+  details:first-of-type { border-top:none; }
+  details summary { list-style:none; display:flex; align-items:center; gap:2.4vmin; cursor:pointer;
+                    padding:3vmin .4vmin; min-height:48px; font-size:clamp(15px,2.6vmin,17px); }
+  summary::-webkit-details-marker { display:none; }
+  summary .prev { flex:1; color:var(--dim); font-size:clamp(12px,2.1vmin,14px);
+                  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:right; }
+  summary::after { content:"›"; color:var(--dim); font-size:22px; transform:rotate(90deg); transition:.2s; }
+  details[open] summary::after { transform:rotate(-90deg); }
+  details .body { padding:0 .4vmin 3vmin; }
+  #savebar { position:fixed; left:0; right:0; bottom:0; padding:2.4vmin 4vmin calc(2.4vmin + env(safe-area-inset-bottom));
+             background:rgba(0,0,0,.82); backdrop-filter:blur(12px); border-top:1px solid var(--line); }
+  #save { max-width:640px; margin:0 auto; display:block; width:100%; min-height:52px; border:none; border-radius:14px;
+          background:var(--accent); color:#0b0710; font-size:clamp(16px,3vmin,19px); font-weight:600; cursor:pointer; }
+  .foot { text-align:center; color:var(--dim); font-size:clamp(11px,1.9vmin,12.5px); margin-top:2.4vmin; }
+  #toast { position:fixed; bottom:calc(20vmin + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
+           background:var(--accent); color:#0b0710; padding:1.6vmin 4vmin; border-radius:99px;
+           font-size:clamp(14px,2.4vmin,16px); display:none; white-space:nowrap; }
+  .btn { background:#191922; color:var(--ink); border:1px solid var(--line); border-radius:12px;
+         min-height:48px; padding:0 3vmin; font-size:clamp(15px,2.5vmin,17px); cursor:pointer; width:100%; margin-top:2vmin; }
+  .btn:active { border-color:var(--accent); }
+  .hint { color:var(--dim); font-size:clamp(12px,2vmin,13.5px); margin-top:1.6vmin; line-height:1.6; }
+#face-clear{min-height:44px;width:100%;background:#171221;color:#cbbfd8;border:1px solid #322743;border-radius:12px;font:inherit;margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <img id="face" src="" alt="" hidden>
+  <div class="who">
+    <h1 data-i18n="set_title"></h1>
+    <a href="/">← <span data-i18n="back_home"></span></a>
+  </div>
+</header>
+<div id="health" data-i18n="checkup"></div>
+
+<div class="card" id="langcard">
+  <h2 data-i18n="lang_card"></h2>
+  <div style="margin-bottom:1vmin"><select id="lang-sel" onchange="setLang(this.value)"></select></div>
+  <div class="xv" data-i18n="lang_hint"></div>
+</div>
+
+<div class="card">
+  <h2>🧠 <span data-i18n="brain"></span></h2>
+  <select id="mode-sel">
+    <option value="api" data-i18n="mode_api"></option>
+    <option value="agent" data-i18n="mode_agent"></option>
+  </select>
+
+  <div id="api-pane">
+    <label data-i18n="endpoint"></label>
+    <input id="llm-base" type="text" autocomplete="off" placeholder="http://127.0.0.1:8080/v1">
+    <label data-i18n="model"></label>
+    <input id="llm-model" type="text" autocomplete="off" data-i18n-ph="ph_default">
+    <label data-i18n="key_label_home"></label>
+    <input id="llm-key" type="password" autocomplete="off" placeholder="sk-****">
+    <p class="hint" data-i18n="hint_brain"></p>
+  </div>
+
+  <div id="ag-pane" hidden>
+    <label data-i18n="connect_pick"></label>
+    <select id="ag-preset">
+      <option value="hermes">Hermes CLI</option>
+      <option value="claude">Claude Code</option>
+      <option value="codex">Codex CLI</option>
+      <option value="gemini">Gemini CLI</option>
+      <option value="openclaw">OpenClaw（Gateway）</option>
+      <option value="ollama">Ollama</option>
+      <option value="lmstudio">LM Studio</option>
+      <option value="custom" data-i18n="opt_custom"></option>
+    </select>
+    <p style="font-size:12.5px;opacity:.65;margin:6px 0 2px" data-i18n="note_shared"></p>
+    <label data-i18n="connect"></label>
+    <select id="ag-shell">
+      <option value="openai" data-i18n="conn_openai"></option>
+      <option value="cli" data-i18n="conn_cli"></option>
+      <option value="http" data-i18n="conn_http"></option>
+    </select>
+    <div data-shell="openai">
+      <label data-i18n="endpoint"></label>
+      <input id="ag-base" type="text" autocomplete="off" placeholder="http://127.0.0.1:18789/v1">
+      <label data-i18n="model_optional"></label>
+      <input id="ag-model" type="text" autocomplete="off" placeholder="openclaw/default">
+      <label data-i18n="key_label_clear"></label>
+      <input id="ag-key" type="password" autocomplete="off" data-i18n-ph="ph_newkey">
+      <label><span data-i18n="sess_field"></span> <span style="opacity:.6" data-i18n="sess_field_hint"></span></label>
+      <input id="ag-session" type="text" autocomplete="off" placeholder="user">
+    </div>
+    <div data-shell="cli" hidden>
+      <details><summary style="font-size:13px;opacity:.8" data-i18n="expert_section_command"></summary>
+      <label data-i18n="command_template_hint"></label>
+      <input id="ag-cmd" type="text" autocomplete="off" placeholder="codex exec {user}">
+      </details>
+    </div>
+    <div data-shell="http" hidden>
+      <label data-i18n="template"></label>
+      <input id="ag-url" type="text" autocomplete="off" placeholder="http://127.0.0.1:9000/chat">
+      <details><summary style="font-size:13px;opacity:.8" data-i18n="expert_section_payload"></summary>
+      <label data-i18n="payload_template_label"></label>
+      <input id="ag-payload" type="text" autocomplete="off" placeholder='{"message":"{user}","session":"{session}"}'>
+      <label><span data-i18n="reply_field"></span> <span style="opacity:.6" data-i18n="reply_field_hint"></span></label>
+      <input id="ag-reply" type="text" autocomplete="off" placeholder="reply">
+      </details>
+    </div>
+    <p class="hint" data-i18n="agent_mode_hint"></p>
+  </div>
+</div>
+
+  <div class="card">
+    <details><summary>☕ <span data-i18n="warmer"></span><span class="prev" id="prev-warmer"></span></summary>
+      <div class="body">
+        <select id="warmer-sel">
+          <option value="1" data-i18n="warmer_on"></option>
+          <option value="0" data-i18n="warmer_off"></option>
+        </select>
+        <p class="hint" data-i18n="warmer_hint"></p>
+      </div>
+    </details>
+  </div>
+
+  <div class="card" id="face-row">
+    <h2>🎨 <span data-i18n="face_row"></span> <span class="prev" id="prev-face"></span></h2>
+    <label data-i18n="face_upload"></label>
+    <input id="face-file" type="file" accept="image/*">
+    <p class="hint" data-i18n="face_hint"></p>
+    <button id="face-clear" data-i18n="face_remove" style="display:none"></button>
+  </div>
+<div class="card" id="voice-row">
+  <h2>🎙 <span data-i18n="voice_row"></span> <span class="prev" id="prev-voice"></span></h2>
+  <label data-i18n="voice_upload"></label>
+  <input id="voice-file" type="file" accept="audio/*">
+  <p class="hint" data-i18n="voice_hint"></p>
+  <button id="voice-clear" data-i18n="voice_remove" style="display:none"></button>
+</div>
+<div class="card" id="senses">
+  <details><summary><span class="dot" id="dot-stt"></span>👂 <span data-i18n="o_ear"></span><span class="prev" id="prev-stt"></span><span class="tag" id="tag-stt" hidden></span></summary>
+    <div class="body">
+      <label data-i18n="endpoint"></label><input id="stt-base" type="text" autocomplete="off">
+      <label data-i18n="model"></label><input id="stt-model" type="text" autocomplete="off">
+    </div>
+  </details>
+  <details><summary><span class="dot" id="dot-tts"></span>👄 <span data-i18n="o_mouth"></span><span class="prev" id="prev-tts"></span><span class="tag" id="tag-tts" hidden></span></summary>
+    <div class="body">
+      <label data-i18n="endpoint"></label><input id="tts-base" type="text" autocomplete="off">
+      <label data-i18n="model"></label><input id="tts-model" type="text" autocomplete="off">
+      <label data-i18n="voice"></label><input id="tts-voice" type="text" autocomplete="off" placeholder="luna / nova / momo / ash / kai / ren">
+      <label data-i18n="language_label"></label><input id="tts-language" type="text" autocomplete="off" data-i18n-ph="language_placeholder">
+      <p class="hint" data-i18n="language_hint"></p>
+    </div>
+  </details>
+  <details><summary><span class="dot" id="dot-vlm"></span>👁 <span data-i18n="o_eye"></span><span class="prev" id="prev-vlm"></span><span class="tag" id="tag-vlm" hidden></span></summary>
+    <div class="body">
+      <label data-i18n="endpoint"></label><input id="vlm-base" type="text" autocomplete="off">
+      <label data-i18n="model"></label><input id="vlm-model" type="text" autocomplete="off">
+    </div>
+  </details>
+</div>
+
+<div class="card">
+  <details><summary>🌤 <span data-i18n="weather"></span><span class="prev" id="prev-wx"></span></summary>
+    <div class="body">
+      <label data-i18n="city_label"></label>
+      <input id="w-city" type="text" autocomplete="off" data-i18n-ph="city_placeholder">
+      <input id="w-lat" type="hidden"><input id="w-lon" type="hidden">
+      <button class="btn" id="geo" data-i18n-title="geo_button_tooltip">📍 <span data-i18n="use_loc"></span></button>
+      <p class="hint" data-i18n="city_hint"></p>
+    </div>
+  </details>
+
+  <details><summary>📅 <span data-i18n="calendar"></span><span class="prev" id="prev-cal"></span></summary>
+    <div class="body">
+      <label data-i18n="ics"></label>
+      <input id="cal-url" type="text" autocomplete="off" placeholder="https://…/calendar.ics">
+      <p class="hint" data-i18n="ics_hint"></p>
+    </div>
+  </details>
+</div>
+
+<p class="foot" data-i18n="footer_privacy"></p>
+<div id="savebar"><button id="save"><span data-i18n="save"></span></button></div>
+<div id="toast"></div>
+
+<script src="/i18n.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const toast = t => { const x = $("toast"); x.textContent = t; x.style.display = "block";
+                     setTimeout(() => x.style.display = "none", 1800); };
+function classify(url, el) {
+  if (!url) { el.hidden = true; return; }
+  const h = (url.match(/^https?:\/\/([^:/]+)/) || [,""])[1];
+  const inside = h === "localhost" || h.endsWith(".local") || h.endsWith(".ts.net") ||
+    /^(127\.|10\.|192\.168\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(h);
+  el.hidden = false; el.textContent = inside ? t("in_home") : t("out_net");
+  el.className = "tag" + (inside ? "" : " out");
+}
+let cfg = {}, mode = "api", savedMode = "api";
+function paint() {
+  $("mode-sel").value = mode;
+  $("api-pane").hidden = mode !== "api";
+  $("ag-pane").hidden = mode !== "agent";
+  const fr = $("face-row");                      // agent's face kit: a flat, always-open card (owner 12-29)
+  fr.hidden = mode !== "agent";
+  shellUI();
+}
+function shellUI() {
+  const s = $("ag-shell").value;
+  document.querySelectorAll("[data-shell]").forEach(d => { d.hidden = d.dataset.shell !== s; });
+}
+function previews() {
+  $("prev-stt").textContent  = $("stt-base").value  || t("st_no");
+  $("prev-tts").textContent  = ($("tts-voice").value || t("tiny_default")) + " · " + ($("tts-model").value || "—");
+  $("prev-vlm").textContent  = $("vlm-base").value  || t("st_no");
+  $("prev-wx").textContent   = $("w-city").value || ($("w-lat").value && $("w-lon").value ? $("w-lat").value + ", " + $("w-lon").value : t("tiny_unset"));
+  $("prev-cal").textContent  = $("cal-url").value ? t("tiny_connected") : t("st_no");
+  classify($("stt-base").value, $("tag-stt"));
+  classify($("tts-base").value, $("tag-tts"));
+  classify($("vlm-base").value, $("tag-vlm"));
+}
+async function health() {
+  try {
+    const s = await (await fetch("/status.json")).json();
+    const NAMES = { llm:"o_brain", stt:"o_ear", tts:"o_mouth", vlm:"o_eye", image:"o_art" };
+    for (const v of (s.vitals || [])) { const d = $("dot-" + v.name); if (d) d.className = v.missing ? "dot" : "dot " + (v.ok ? "ok" : "bad"); }
+    const bad = (s.vitals || []).filter(v => !v.ok && !v.missing);
+    const miss = (s.vitals || []).filter(v => v.missing);
+    const h = $("health");
+    if (!s.vitals || !s.vitals.length) { h.className = ""; h.textContent = "🩺 " + t("no_organs"); return; }
+    if (bad.length) { h.className = "bad"; h.textContent = t("bad_pre") + bad.map(v => t(NAMES[v.name] || "o_brain")).join(", "); }
+    else if (miss.length) { h.className = ""; h.textContent = t("miss_pre") + miss.map(v => t(NAMES[v.name] || "o_brain")).join(", "); }
+    else { h.className = "ok"; h.textContent = t("ok_all"); }
+    if (s.config_error) { h.className = "bad"; h.textContent = t("toast_config_error") + s.config_error; }
+  } catch (e) { $("health").className = "bad"; $("health").textContent = "⚠️ " + t("bridge_no"); }
+}
+function langBtns() {
+  const sel = $("lang-sel");
+  if (!sel) return;
+  const L = [["zh-TW","繁體中文"],["zh-CN","简体中文"],["en","English"],["ja","日本語"],["fr","Français"],["es","Español"]];
+  sel.replaceChildren(...L.map(([v, name]) => {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = name;
+    if (KOAI_LANG === v) o.selected = true;
+    return o;
+  }));
+}
+async function setLang(v) {
+  await fetch("/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: v }) });
+  KOAI_LANG = v; try { localStorage.setItem("koaiLang", v); } catch (e) {}
+  setTimeout(() => {
+    if (window.parent !== window) { try { window.parent.location.reload(); } catch (e) { location.reload(); } }
+    else location.reload();
+  }, 300);            // let the POST land, then wake the stage in the new tongue
+}
+async function load() {
+  cfg = await (await fetch("/config.json")).json();
+  if (cfg.lang) { KOAI_LANG = cfg.lang; try { localStorage.setItem("koaiLang", cfg.lang); } catch (e) {} }
+  mode = cfg.mode === "agent" ? "agent" : "api";
+  savedMode = mode;                          // remember what the stage is currently rendered as
+  langBtns(); applyI18n(); document.title = t("page_title");
+  $("llm-base").value = (cfg.llm && cfg.llm.base_url) || "";
+  $("llm-model").value = (cfg.llm && cfg.llm.model) || "";
+  $("llm-key").placeholder = (cfg.keys && cfg.keys.llm) ? t("key_saved").replace("%s", cfg.keys.llm) : "sk-**** " + t("key_optional_hint");
+  for (const o of ["stt","tts","vlm"]) {
+    const c = cfg[o] || {};
+    const b = $(o + "-base"), mo = $(o + "-model");
+    if (b) b.value = c.base_url || "";
+    if (mo) mo.value = c.model || "";
+    const v = $(o + "-voice"), lg = $(o + "-language");
+    if (v && c.voice !== undefined) v.value = c.voice;
+    if (lg && c.language !== undefined) lg.value = c.language;
+  }
+  $("w-lat").value = (cfg.weather && cfg.weather.lat) || "";
+  $("w-lon").value = (cfg.weather && cfg.weather.lon) || "";
+  $("w-city").value = citySaved = (cfg.weather && cfg.weather.city) || "";
+  $("cal-url").value = (cfg.calendar && cfg.calendar.ics_url) || "";
+  $("warmer-sel").value = (cfg.greet_warmer === false) ? "0" : "1";
+  prevWarmer();
+  const b = (cfg.brains || {}).agent || {};
+  $("ag-shell").value = b.type || "openai";
+  $("ag-base").value = b.base_url || ""; $("ag-model").value = b.model || "";
+  $("ag-session").value = b.session_field || ""; $("ag-cmd").value = b.cmd || "";
+  $("ag-url").value = b.url || ""; $("ag-reply").value = b.reply || "";
+  $("ag-payload").value = b.payload && typeof b.payload === "object" ? JSON.stringify(b.payload) : (b.payload || "");
+  $("ag-key").placeholder = b.key ? t("key_saved").replace("%s", b.key) : t("key_hint");
+  agMatchPreset();
+  paint(); previews(); health();
+}
+async function face() {
+  const p = new URLSearchParams(location.search).get("profile") || "luna";
+  try {
+    const prof = await (await fetch("/profiles/" + p + ".json")).json();
+    if (prof.avatar) { $("face").src = "/" + prof.avatar.replace(/^\//, ""); $("face").hidden = false; }
+  } catch (e) {}
+}
+function brainPayload() {
+  if (mode === "api") return { mode:"api" };
+  const p = { mode:"agent", shell:$("ag-shell").value };
+  const sh = $("ag-shell").value;   // send the live shell's fields as-is: empty box = clear it (no ghost values from the previous agent)
+  const grab = (k, id) => { p[k] = $(id).value.trim(); };
+  if (sh === "openai") { grab("base_url","ag-base"); grab("model","ag-model"); grab("session_field","ag-session"); }
+  if (sh === "cli")    { grab("cmd","ag-cmd"); }
+  if (sh === "http")   { grab("url","ag-url"); grab("reply","ag-reply"); }
+  if ($("ag-key").value.trim()) p.key = $("ag-key").value.trim();
+  const pv = $("ag-payload").value.trim();
+  if (pv) { try { p.payload = JSON.parse(pv); } catch (e) { p.payload = pv; } }
+  return p;
+}
+$("mode-sel").addEventListener("change", () => { mode = $("mode-sel").value; paint(); prevWarmer(); });
+function prevWarmer() {   // row summary tells the truth about what will actually cook
+  $("prev-warmer").textContent = mode === "agent" ? t("warmer_agent")
+    : ($("warmer-sel").value === "1" ? t("warmer_state_on") : t("warmer_state_off"));
+}
+$("warmer-sel").addEventListener("change", prevWarmer);
+$("ag-shell").addEventListener("change", () => { shellUI(); $("ag-preset").value = "custom"; });
+
+// presets: pick who she connects to, fields fill themselves (spec 2.5 adapter ladder)
+const AG_PRESETS = {
+  hermes:   {shell:"cli", cmd:"hermes chat -Q --oneshot --continue Ko~AI --create-if-missing -q {user}"},
+  claude:   {shell:"cli", cmd:"claude -p {user}"},
+  codex:    {shell:"cli", cmd:"codex exec {user}"},
+  gemini:   {shell:"cli", cmd:"gemini -p {user}"},
+  openclaw: {shell:"openai", base:"http://127.0.0.1:18789/v1", model:"openclaw/default", session:"user"},
+  ollama:   {shell:"openai", base:"http://127.0.0.1:11434/v1"},
+  lmstudio: {shell:"openai", base:"http://127.0.0.1:1234/v1"},
+};
+function agApply(name) {
+  const p = AG_PRESETS[name];
+  if (!p) return;
+  $("ag-shell").value = p.shell;
+  if (p.shell === "cli") $("ag-cmd").value = p.cmd;
+  if (p.shell === "openai") {
+    $("ag-base").value = p.base || ""; $("ag-model").value = p.model || "";
+    $("ag-session").value = p.session || "";
+  }
+  shellUI(); previews();
+}
+function agMatchPreset() {              // saved binding matches a preset -> show its name
+  const sh = $("ag-shell").value;
+  for (const [k, p] of Object.entries(AG_PRESETS)) {
+    if (p.shell !== sh) continue;
+    if (p.shell === "cli" && p.cmd === $("ag-cmd").value) { $("ag-preset").value = k; return; }
+    if (p.shell === "openai" && (p.base || "") === $("ag-base").value &&
+        (p.model || "") === $("ag-model").value) { $("ag-preset").value = k; return; }
+  }
+  $("ag-preset").value = "custom";
+}
+$("ag-preset").addEventListener("change", () => agApply($("ag-preset").value));
+["ag-base","ag-model","ag-session","ag-cmd","ag-url","ag-payload","ag-reply"].forEach(id =>
+  $(id).addEventListener("input", () => { $("ag-preset").value = "custom"; }));
+document.querySelectorAll("input").forEach(i => i.addEventListener("input", previews));
+$("save").addEventListener("click", async () => {
+  const num = s => (s.trim() === "" || !isFinite(Number(s)) ? null : Number(s));
+  const body = { keys:{}, llm:{ base_url:$("llm-base").value.trim(), model:$("llm-model").value.trim() },
+    stt:{ base_url:$("stt-base").value.trim(), model:$("stt-model").value.trim() },
+    tts:{ base_url:$("tts-base").value.trim(), model:$("tts-model").value.trim(),
+          voice:$("tts-voice").value.trim(), language:$("tts-language").value.trim() },
+    vlm:{ base_url:$("vlm-base").value.trim(), model:$("vlm-model").value.trim() },
+    weather:{ lat:num($("w-lat").value), lon:num($("w-lon").value), city:$("w-city").value.trim() },
+    calendar:{ ics_url:$("cal-url").value.trim() || null },
+    greet_warmer: ($("warmer-sel").value === "1") };
+  if ($("llm-key").value.trim()) body.keys.llm = $("llm-key").value.trim();
+  const m = await (await fetch("/mode", { method:"POST", headers:{"Content-Type":"application/json"},
+                                          body: JSON.stringify(brainPayload()) })).json();
+  const r = await (await fetch("/config", { method:"POST", headers:{"Content-Type":"application/json"},
+                                            body: JSON.stringify(body) })).json();
+  toast(m.ok && r.ok ? t("saved") : t("fail_pre") + JSON.stringify(m.ok ? r : m));
+  if (r.ok) {
+    $("llm-key").value = ""; $("ag-key").value = "";
+    if (mode === "agent") {   // every save, let her tell us her true name (owner 12-29)
+      toast(t("name_wait"));
+      (async () => {
+        try {
+          const n = await (await fetch("/agent/name", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ profile: faceProf }) })).json();
+          if (n.ok) {
+            toast(t("name_got") + " " + n.name);
+            try { if (window.parent !== window) parent.postMessage({ koai: "name", profile: faceProf, name: n.name }, "*"); } catch (e) {}
+          }
+        } catch (e) {}
+      })();
+    }
+    try {   // whatever the stage wears, make it match the registry now (owner 12-29)
+      const g = await (await fetch("/profiles/" + faceProf + ".json?_=" + Date.now(), { cache: "no-store" })).json();
+      if (window.parent !== window) parent.postMessage({ koai: "face", profile: faceProf, img: g.avatar || null }, "*");
+    } catch (e) {}
+    if (mode !== savedMode) {                // stage still wears the old brain's face — wake it (owner 12-29)
+      savedMode = mode;
+      setTimeout(() => {
+        if (window.parent !== window) { try { window.parent.location.reload(); } catch (e) { location.reload(); } }
+        else location.reload();
+      }, 900);
+    }
+    load();
+  }
+});
+// city <-> coordinates (both keyless geocoders; raw lat/lon fields retired from the UI)
+let citySaved = "";
+async function geoCodeCity(name) {
+  if (!name) return;
+  try {
+    const j = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" +
+      encodeURIComponent(name) + "&count=1&language=zh&format=json")).json();
+    const g = (j.results || [])[0];
+    if (!g) { toast(t("toast_city_not_found")); $("w-city").value = citySaved; return; }   // never leave a label that lies about the coords
+    $("w-lat").value = Math.round(g.latitude * 100) / 100;
+    $("w-lon").value = Math.round(g.longitude * 100) / 100;
+    $("prev-wx").textContent = g.name + " " + $("w-lat").value + ", " + $("w-lon").value;
+  } catch (e) { toast(t("toast_geocode_failed")); $("w-city").value = citySaved; }
+}
+$("w-city").addEventListener("change", e => geoCodeCity(e.target.value.trim()));
+async function cityFor(lat, lon) {
+  try {
+    const j = await (await fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" +
+      lat + "&longitude=" + lon + "&localityLanguage=zh")).json();
+    return j.city || j.locality || j.principalSubdivision || "";
+  } catch (e) { return ""; }
+}
+$("geo").addEventListener("click", () => {
+  if (!navigator.geolocation) { toast(t("toast_geolocation_unsupported")); return; }
+  navigator.geolocation.getCurrentPosition(async p => {
+    $("w-lat").value = p.coords.latitude.toFixed(2); $("w-lon").value = p.coords.longitude.toFixed(2);
+    const c = await cityFor(p.coords.latitude, p.coords.longitude);
+    if (c) $("w-city").value = c;
+    previews(); toast(t("loc_fill"));
+  }, e => toast(t("toast_geolocation_failed") + e.message), { timeout:10000 });
+});
+if (window.parent !== window) {           // inside the sheet: cover row already shows health + ✕ — one info, one home
+  document.querySelectorAll("header .who a").forEach(a => a.style.display = "none");
+  const h = $("health"); if (h) h.style.display = "none";
+}
+// ---- her face (agent mode): orb by default, owner's upload wins ----
+let faceProf = "luna";
+try { faceProf = new URLSearchParams(parent.location.search).get("profile") || "luna"; } catch (e) {}
+async function faceState() {
+  try {
+    const p = await (await fetch("/profiles/" + faceProf + ".json")).json();
+    $("prev-face").textContent = p.avatar_agent ? t("tiny_custom") : t("face_cta");
+    $("face-clear").style.display = p.avatar_agent ? "" : "none";
+  } catch (e) {}
+}
+function cropSquare(file) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas"); c.width = c.height = 1024;
+      const g = c.getContext("2d"); const sq = Math.min(img.width, img.height);
+      g.drawImage(img, (img.width - sq) / 2, (img.height - sq) / 2, sq, sq, 0, 0, 1024, 1024);
+      res(c.toDataURL("image/jpeg", 0.9));
+    };
+    img.onerror = rej;
+    img.src = URL.createObjectURL(file);
+  });
+}
+async function facePost(payload) {
+  return await (await fetch("/profile/image", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload) })).json();
+}
+$("face-file").addEventListener("change", async () => {
+  const f = $("face-file").files[0];
+  if (!f) return;
+  try {
+    const r = await facePost({ profile: faceProf, target: "avatar", data: await cropSquare(f) });
+    if (r.ok) {
+      toast(t("face_saved"));
+      try { parent.postMessage({ koai: "face", profile: faceProf, img: r.avatar || null }, "*"); } catch (e) {}
+      faceState();
+    }
+    else toast(t("face_save_fail") + (r.error || ""));
+  } catch (e) { toast(t("face_save_fail") + e.message); }
+});
+$("face-clear").addEventListener("click", async () => {
+  const r = await facePost({ profile: faceProf, target: "avatar_clear" });
+  if (r.ok) {
+    toast(t("face_saved"));
+    try { parent.postMessage({ koai: "face", profile: faceProf, img: null }, "*"); } catch (e) {}
+    faceState();
+  }
+});
+
+// ── her voice: upload a clip -> OVMS voice clone -> registered spk voice (owner 12-29) ──
+let voiceProf = "luna";
+try { voiceProf = new URLSearchParams(parent.location.search).get("profile") || "luna"; } catch (e) {}
+const SHIPPING_VOICES = ["luna", "nova", "momo", "ash", "kai", "ren"];
+async function voicePost(payload) {
+  return await (await fetch("/profile/voice", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload) })).json();
+}
+function voiceState() {
+  fetch("/profiles/" + voiceProf + ".json").then(r => r.json()).then(p => {
+    const custom = p.tts_voice && !SHIPPING_VOICES.includes(p.tts_voice);
+    $("prev-voice").textContent = custom ? t("voice_state_custom") : t("voice_state_default");
+    $("voice-clear").style.display = custom ? "" : "none";
+  }).catch(() => {});
+}
+$("voice-file").addEventListener("change", async () => {
+  const f = $("voice-file").files[0];
+  $("voice-file").value = "";
+  if (!f) return;
+  toast(t("voice_wait"));
+  try {
+    const u8 = new Uint8Array(await f.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    const fm = (f.name.split(".").pop() || "webm").toLowerCase().match(/[a-z0-9]{1,8}/);
+    const r = await voicePost({ profile: voiceProf, data: btoa(bin), fmt: fm ? fm[0] : "webm" });
+    if (r.ok) { toast(t("voice_saved")); voiceState(); }
+    else toast(t("face_save_fail") + (r.error || ""));
+  } catch (e) { toast(t("face_save_fail") + e.message); }
+});
+$("voice-clear").addEventListener("click", async () => {
+  const r = await voicePost({ profile: voiceProf, target: "voice_clear" });
+  if (r.ok) { toast(t("face_saved")); voiceState(); }
+});
+
+load(); face(); faceState(); voiceState();
+</script>
+</body>
+</html>
