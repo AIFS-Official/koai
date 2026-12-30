@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""koai bridge — stdlib-only presence/vitals hub.
+"""koai bridge v0.6.2 — stdlib-only presence/vitals hub.
 
 Serves the PWA, exports machine vitals, relays agent events, and orchestrates
 organs: LLM chat (persona from profile), server TTS mouth, STT ears, VLM eyes.
 No deps: runs anywhere Python runs.
 """
+__version__ = "0.6.2"   # release triple: this header / web/manifest.webmanifest / web/index.html #ver
 import argparse
 import calendar as _cal
 import hashlib

@@ -1,6 +1,7 @@
 {
   "name": "Ko〜AI",
   "short_name": "Ko〜AI",
+  "version": "0.6.2",
   "start_url": "/?profile=luna",
   "display": "standalone",
   "display_override": [
