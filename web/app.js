@@ -480,7 +480,7 @@
     unlockMedia();
     while (greetPending.length) sayQ.push(greetPending.shift());
   });
-  greet();
+  // greeting-on-page-open retired (owner 1-1: 太煩人了) — greet() kept as spare for a future opt-in
 
   setTimeout(function () {        // after a swipe-swap, the new face enters from the far side
     let dir = null;
