@@ -70,20 +70,32 @@ def stt(wav_bytes, lang_code):
         os.unlink(path)
 
 
+def _neutts_repo():
+    """Weights lookup order: env KOAI_ORGAN_NEUTTS -> $ORGAN_HOME/neutts-mini-1 ->
+    the project's organ-weights/ (owner 1/2: 下載好裝進項目，運行時不碰 HF) -> HF repo id."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for cand in (os.environ.get("KOAI_ORGAN_NEUTTS"),
+                 os.path.join(ORGAN_HOME, "neutts-mini-1"),
+                 os.path.join(here, "..", "organ-weights", "neutts-mini-1")):
+        if cand and os.path.exists(os.path.join(cand, "neutts-backbone-q8_0.gguf")):
+            return cand
+    return "neuphonic/neutts-mini-1"
+
+
 def tts(text):
     """NeuTTS Mini synth -> wav bytes (24 kHz); RuntimeError until weights load.
-    Note: neutts-mini-1 weights live in a GATED HF repo — user must accept the
-    model terms with their own HF account (hf auth login / HF_TOKEN). Until
-    then this raises and the page falls back to device speechSynthesis."""
+    Weights may live in the project (organ-weights/, verified against upstream
+    SHA256SUMS) — then no Hugging Face account is needed to run. A fresh
+    download from the gated HF repo still needs the user's own account."""
     global _TTS
     if _TTS is None:
         try:
             from neutts import NeuTTSMini
-            eng = NeuTTSMini(language="zh", n_threads=8)   # downloads weights on first run
+            eng = NeuTTSMini(_neutts_repo(), language="zh", n_threads=8)
             eng.warmup()
             _TTS = eng
         except Exception as e:
-            raise RuntimeError("NeuTTS unavailable (pip + HF terms + hf auth login?) — %s" % e)
+            raise RuntimeError("NeuTTS unavailable (pip + weights?) — %s" % e)
     import numpy as np
     import wave
     from io import BytesIO

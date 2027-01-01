@@ -7,3 +7,4 @@ config/vapid_private.pem
 profiles/*/avatar.png
 web/avatars/uploads/
 web/voices/uploads/
+organ-weights/*.gguf

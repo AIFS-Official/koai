@@ -40,6 +40,8 @@ fi
 if [[ "$TTS" == 1 && ! -x "$ORGAN_HOME/venv/bin/python" ]]; then
     python3 -m venv "$ORGAN_HOME/venv"
     "$ORGAN_HOME/venv/bin/pip" -q install neutts && echo "neutts installed in $ORGAN_HOME/venv"
+    echo "  weights: keep/use organ-weights/neutts-mini-1 (sha256-verified, see NOTES.md)"
+    echo "  or fetch from the gated HF repo once: accept model terms with your account, then hf auth login."
 fi
 
 UNIT_DIR="$HOME/.config/systemd/user"

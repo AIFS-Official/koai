@@ -47,7 +47,7 @@ systemctl --user start koai-organ      # installed by the script
 ```
 
 - **Ears**: TinyASR int8 packs (75 languages, Apache-2.0) on a pinned sherpa-onnx nightly. Traditional Chinese: install `zh-hant` and set `KOAI_ORGAN_ZH=zh-hant`.
-- **Mouth**: your device browser voice works with nothing installed. Want better? NeuTTS Mini (9 languages, seconds-long voice cloning, ~80 MB) runs on CPU too — but its weights sit in a **gated Hugging Face repo**: accept the model terms with your own HF account and `hf auth login` once. License: NeuTTS Open License 1.1 (free below $1M annual revenue / research / nonprofit).
+- **Mouth**: your device browser voice works with nothing installed. Want better? NeuTTS Mini (9 languages, seconds-long voice cloning, ~80 MB) runs on CPU too. Its weights live in a **gated Hugging Face repo** (accept the terms with your own account + `hf auth login`); once the files sit in `organ-weights/neutts-mini-1/` — checksum-verified against upstream, see NOTES there — no HF account is needed to run. License: NeuTTS Open License 1.1 (free below $1M annual revenue / research / nonprofit).
 - The settings page, vitals and the 503 messages tell you which organ is live. We never fake a green light.
 
 ## Status
