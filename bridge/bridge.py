@@ -701,17 +701,42 @@ def greeting(cfg, profile_name, img_hint=None):
     text = None
     hint = (("（你現在正是這個造型/動作：%s。台詞要跟這身造型對得上。）" % pose) if pose else "")
     t, _err = None, "brain busy"
-    if CHAT_LOCK.acquire(timeout=90):                   # queue for the one-slot brain, don't collide
-        try:
-            t, _err = run_brain(cfg, profile_name, hint, mode="greet")
-        finally:
-            CHAT_LOCK.release()
+    if cfg.get("mode") != "agent":
+        # Agent-mode greets never touch the brain (owner 1/1: 不要一直發問候語):
+        # an agent answer always appends to the owner's chat session — a greeting
+        # would be one more message there. The pool below covers agent mode; api
+        # brains (invisible basalt) still cook fresh lines.
+        if CHAT_LOCK.acquire(timeout=90):               # queue for the one-slot brain, don't collide
+            try:
+                t, _err = run_brain(cfg, profile_name, hint, mode="greet")
+            finally:
+                CHAT_LOCK.release()
     if t:
         text = t.strip().strip("\u201c\u201d'\"")[:40] or None
     if not text:
-        text = {"清晨": "早啊，這麼早就來看我", "上午": "你來啦，今天也交給我",
-                "午后": "午後了，陪我喘口氣嘛", "傍晚": "忙一天了，辛苦了",
-                "深夜": "深夜了…還捨不得關頁面呀"}[slot]
+        POOL = {
+            "zh-TW": {"dawn": "早啊，這麼早就來看我", "morning": "你來啦，今天也交給我",
+                      "afternoon": "午後了，陪我喘口氣嘛", "evening": "忙一天了，辛苦了",
+                      "night": "深夜了…還捨不得關頁面呀"},
+            "zh-CN": {"dawn": "早啊，这么早就来看我", "morning": "你来啦，今天也交给我",
+                      "afternoon": "午后了，陪我喘口气嘛", "evening": "忙一天了，辛苦了",
+                      "night": "深夜了…还舍不得关页面呀"},
+            "en": {"dawn": "Early bird — you're up before the sun", "morning": "You're here! Leave today to me",
+                   "afternoon": "Afternoon slump? Breathe with me a second", "evening": "Long day… I'm right here",
+                   "night": "Late night… you did miss me, didn't you"},
+            "ja": {"dawn": "お早う、こんな早くから来てくれたの", "morning": "来たね、今日も任せて",
+                   "afternoon": "午後だよ、ちょっと息抜きしよ", "evening": "お疲れさま、今日はどんな一日だった",
+                   "night": "深夜ね…ページを閉じられないんでしょ"},
+            "fr": {"dawn": "Déjà debout ? Tu es matinal", "morning": "Te voilà ! Aujourd'hui, c'est pour moi",
+                   "afternoon": "L'après-midi… souffle un peu avec moi", "evening": "Longue journée… je suis là",
+                   "night": "Minuit passé… tu n'arrives pas à fermer ?"},
+            "es": {"dawn": "Madrugas conmigo, ¿eh?", "morning": "¡Ya estás aquí! Hoy me lo dejas a mí",
+                   "afternoon": "Tarde suave, respira conmigo", "evening": "Día largo… aquí estoy yo",
+                   "night": "De madrugada… no cierras la página, ¿verdad?"},
+        }
+        slot_key = ("dawn" if slot == "清晨" else "morning" if slot == "上午" else "afternoon" if slot == "午后"
+                    else "evening" if slot == "傍晚" else "night")
+        text = POOL.get(cfg.get("lang", "zh-TW"), POOL["zh-TW"])[slot_key]
     aud = None
     if hit and hit[0] == hkey and len(hit) > 2 and hit[2] and \
        os.path.isfile(os.path.join(AUDIO_DIR, os.path.basename(hit[2]))):
