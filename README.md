@@ -38,6 +38,18 @@ Her words survive your locked screen. iOS ≥16.4 home-screen install, Android, 
 2. Open her from the icon, tap anywhere → tap **Allow** on the prompt
 3. From now on replies and alarms land as system notifications even when locked — tap one to jump back to her
 
+## Her voice and ears — built in from the first minute
+Leave the ears/mouth fields in Settings blank and she still hears you and speaks: the bridge falls back to a **built-in mini organ** (a small sidecar on `127.0.0.1:8510`, same OpenAI-shaped endpoints — bring your own OVMS/Ollama/anything and it simply wins).
+
+```bash
+scripts/organ_setup.sh --langs zh,en   # ~66 MB per language, all Apache-2.0
+systemctl --user start koai-organ      # installed by the script
+```
+
+- **Ears**: TinyASR int8 packs (75 languages, Apache-2.0) on a pinned sherpa-onnx nightly. Traditional Chinese: install `zh-hant` and set `KOAI_ORGAN_ZH=zh-hant`.
+- **Mouth**: your device browser voice works with nothing installed. Want better? NeuTTS Mini (9 languages, seconds-long voice cloning, ~80 MB) runs on CPU too — but its weights sit in a **gated Hugging Face repo**: accept the model terms with your own HF account and `hf auth login` once. License: NeuTTS Open License 1.1 (free below $1M annual revenue / research / nonprofit).
+- The settings page, vitals and the 503 messages tell you which organ is live. We never fake a green light.
+
 ## Status
 
 v0.1 — all five organs live: face state machine, event bridge, profile soul packs, text & voice chat (LLM + server TTS + tap-to-talk STT), self-drawn camera eyes, settings dashboard with latency badges & egress tags, and an **MCP server** (`/mcp` over HTTP, stdio shim in `scripts/`) exposing `speak` / `set_face` / `read_room`. See [BRAND.md](BRAND.md) for the full spec & roadmap (M4 avatar art next).

@@ -71,15 +71,29 @@ def stt(wav_bytes, lang_code):
 
 
 def tts(text):
-    """NeuTTS Mini synth -> wav bytes; RuntimeError until installed."""
+    """NeuTTS Mini synth -> wav bytes (24 kHz); RuntimeError until weights load.
+    Note: neutts-mini-1 weights live in a GATED HF repo — user must accept the
+    model terms with their own HF account (hf auth login / HF_TOKEN). Until
+    then this raises and the page falls back to device speechSynthesis."""
     global _TTS
     if _TTS is None:
         try:
-            import neutts  # noqa: F401  (installed by organ_setup.sh in organ venv)
-            _TTS = neutts.load("mini")  # loads once; 503s forever if the API differs — honest failure
+            from neutts import NeuTTSMini
+            eng = NeuTTSMini(language="zh", n_threads=8)   # downloads weights on first run
+            eng.warmup()
+            _TTS = eng
         except Exception as e:
-            raise RuntimeError("NeuTTS not installed in this interpreter — run scripts/organ_setup.sh (%s)" % e)
-    return _TTS.synthesize_wav(text)
+            raise RuntimeError("NeuTTS unavailable (pip + HF terms + hf auth login?) — %s" % e)
+    import numpy as np
+    import wave
+    from io import BytesIO
+    audio = np.asarray(_TTS.infer(text), dtype="float32").flatten()
+    pcm = (np.clip(audio, -1, 1) * 32767).astype("<i2")
+    buf = BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000)
+        w.writeframes(pcm.tobytes())
+    return buf.getvalue()
 
 
 class Handler(BaseHTTPRequestHandler):
