@@ -36,6 +36,55 @@ ZH = os.environ.get("KOAI_ORGAN_ZH", "zh")
 LANG_DIR = {"zh": ZH, "en": "en", "ja": "ja", "fr": "fr", "es": "es", "de": "de"}
 LOCK = threading.Lock()
 _TTS = None  # lazy neutts handle
+VOICES_DIR = os.environ.get("KOAI_ORGAN_VOICES", os.path.dirname(os.path.abspath(__file__)) + "/../organ-weights")
+# six stock faces -> six of NeuTTS's 22 built-in voices (owner 1/2 拍板; $ORGAN_HOME/voices.json overrides)
+VOICE_MAP = {"luna": "nora", "nova": "lena", "momo": "giulia",
+             "ash": "arthur", "kai": "jonas", "ren": "jun"}
+# haruka/ren built-ins are Japanese-only (need the 107MB japanese/ dictionary) — not stock picks
+DEFAULT_SPEAKER = "nora"
+_CLONES = set()          # voices registered into the live engine this session
+
+
+def _speaker_for(voice):
+    """koai voice name -> NeuTTS speaker: override file, stock map, clone files
+    on disk, raw name if built-in, honest default otherwise."""
+    v = (voice or "").strip().lower()
+    try:
+        with open(os.path.join(ORGAN_HOME, "voices.json")) as f:
+            VOICE_MAP.update(json.load(f))
+    except Exception:
+        pass
+    if v in VOICE_MAP:
+        return VOICE_MAP[v]
+    if v in DEFAULT_BUILTINS:
+        return v
+    for d in (os.path.join(ORGAN_HOME, "voices"), VOICES_DIR):
+        if os.path.exists(os.path.join(d, v + ".mtv")):
+            return v
+    return DEFAULT_SPEAKER
+
+
+DEFAULT_BUILTINS = {"arthur", "nora", "jonas", "lena", "javier", "valeria", "camille", "louis",
+                    "elise", "giulia", "luca", "haruka", "ren", "minji", "junho", "rafael",
+                    "sofia", "wei", "lin", "jun"}
+
+
+def _ensure_clone(name):
+    """Register <name>.mtv (+ paired transcript line) from the voices dir into the engine.
+    NeuTTS voice packs are married to their transcript — keep <name>.mtv.txt beside them."""
+    global _TTS
+    if name in _CLONES or name in DEFAULT_BUILTINS:
+        return True
+    for d in (os.path.join(ORGAN_HOME, "voices"), VOICES_DIR):
+        mtv = os.path.join(d, name + ".mtv")
+        if os.path.exists(mtv):
+            tpath = mtv + ".txt"
+            if not os.path.exists(tpath):
+                return False
+            _TTS.add_voice(name, audio=mtv, transcript=open(tpath, encoding="utf-8").read().strip())
+            _CLONES.add(name)
+            return True
+    return False
 
 
 def model_dir(lang_code):
@@ -82,7 +131,7 @@ def _neutts_repo():
     return "neuphonic/neutts-mini-1"
 
 
-def tts(text):
+def tts(text, voice=None):
     """NeuTTS Mini synth -> wav bytes (24 kHz); RuntimeError until weights load.
     Weights may live in the project (organ-weights/, verified against upstream
     SHA256SUMS) — then no Hugging Face account is needed to run. A fresh
@@ -99,7 +148,10 @@ def tts(text):
     import numpy as np
     import wave
     from io import BytesIO
-    audio = np.asarray(_TTS.infer(text), dtype="float32").flatten()
+    sp = _speaker_for(voice)
+    if sp not in DEFAULT_BUILTINS and not _ensure_clone(sp):
+        sp = DEFAULT_SPEAKER                       # clone file missing — speak anyway, no fake voice
+    audio = np.asarray(_TTS.infer(text, speaker=sp), dtype="float32").flatten()
     pcm = (np.clip(audio, -1, 1) * 32767).astype("<i2")
     buf = BytesIO()
     with wave.open(buf, "wb") as w:
@@ -150,7 +202,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/v1/audio/speech":
             try:
                 req = json.loads(body)
-                wav = tts(req.get("input", ""))
+                wav = tts(req.get("input", ""), req.get("voice"))
                 return self._send(200, wav, "audio/wav")
             except Exception as e:
                 return self._send(503, {"error": str(e)})
