@@ -39,8 +39,8 @@ DEFAULTS = {
     "lang": "zh-TW",
     "greet_warmer": True,            # pre-bake next-hour greeting AFTER a real page open (plan A);
     "llm": {"base_url": "http://127.0.0.1:8080/v1", "model": ""},
-    "tts": {"base_url": "http://127.0.0.1:8090/v1", "model": "qwen3-tts-base", "language": "chinese", "voice": "luna"},
-    "stt": {"base_url": "http://127.0.0.1:8090/v1", "model": "whisper-turbo", "language": "zh"},
+    "tts": {"base_url": "", "model": "neutts-mini", "language": "chinese", "voice": "luna"},
+    "stt": {"base_url": "", "model": "tinyasr", "language": "zh"},
     "vlm": {"base_url": "http://127.0.0.1:8090/v1", "model": "qwen3-vl"},
     "keys": {},
     "brains": {},
@@ -51,6 +51,15 @@ DEFAULTS = {
 }
 
 BUILTIN = ("luna", "nova", "momo", "ash", "kai", "ren")   # shipping roster (spec 0)
+
+ORGAN_MINI = "http://127.0.0.1:8510/v1"    # built-in starter organ (scripts/koai_organ.py)
+
+def _organ_base(cfg, organ):
+    """Ears/mouth resolution (owner 1/1): blank or cleared (-) = built-in mini
+    organ, so a fresh clone hears and speaks before any setup; a set URL = the
+    user's own organ wins."""
+    u = ((cfg.get(organ) or {}).get("base_url") or "").strip()
+    return ORGAN_MINI if u in ("", "-") else u
 
 def _wearing(n):
     """A built-in stays on the agent-mode roster once the owner dressed it in a photo (12-29)."""
@@ -359,13 +368,17 @@ def probes(cfg):
     p = {}
 
     def _live(organ):
+        if organ in ("stt", "tts"):
+            u = _organ_base(cfg, organ)           # blank ears/mouth = built-in mini (owner 1/1)
+            return "" if u == "-" else u
         u = ((cfg.get(organ) or {}).get("base_url") or "").strip()
         return "" if u == "-" else u          # "-" is the UI's explicit clear sentinel
 
     if _live("llm"):
         p["llm"] = _live("llm").replace("/v1", "") + "/health"
     if _live("stt"):
-        p["stt"] = _live("stt").replace("/v1", "") + "/v2/models/" + cfg["stt"]["model"]
+        u = _live("stt")
+        p["stt"] = u.rstrip("/") + "/models" if u == ORGAN_MINI else u.replace("/v1", "") + "/v2/models/" + cfg["stt"]["model"]
     if _live("vlm"):
         vb = _live("vlm")
         if vb.rstrip("/").endswith("/v1"):        # openai-compatible eye (basalt etc.): confirm the model in /v1/models
@@ -373,7 +386,8 @@ def probes(cfg):
         else:
             p["vlm"] = vb.replace("/v1", "") + "/v2/models/" + cfg["vlm"]["model"]
     if _live("tts"):
-        p["tts"] = _live("tts").replace("/v1", "") + "/v2/models/" + cfg["tts"]["model"]
+        u = _live("tts")
+        p["tts"] = u.rstrip("/") + "/models" if u == ORGAN_MINI else u.replace("/v1", "") + "/v2/models/" + cfg["tts"]["model"]
     if _live("image"):
         p["image"] = _live("image").replace("/v1", "").rstrip("/") + "/"
     return p
@@ -487,6 +501,7 @@ def synth(cfg, text, voice=None):
             t["base_url"].rstrip("/") + "/audio/speech",
             data=json.dumps({"model": t["model"], "input": text,
                              "language": LANG_TTS.get(cfg.get("lang", "zh-TW"), t["language"]), "voice": voice or t["voice"],
+                             "consent_attestation": "voices shipped with Ko~AI are synthetic/builder-owned",
                              "response_format": "wav"}).encode(),
             headers={"Content-Type": "application/json", "Accept": "audio/wav"})
         with urllib.request.urlopen(req, timeout=120) as r:
@@ -789,7 +804,7 @@ def _to16k(raw):
 
 def transcribe(cfg, wav_bytes):
     s = cfg["stt"]
-    url = s["base_url"].rstrip("/") + "/audio/transcriptions"
+    url = _organ_base(cfg, "stt").rstrip("/") + "/audio/transcriptions"
     wav_bytes = _to16k(wav_bytes)
     boundary = "----koai" + uuid.uuid4().hex[:8]
     fields = b"".join(
@@ -1806,7 +1821,9 @@ class Handler(BaseHTTPRequestHandler):
             for organ in ("llm", "tts", "stt", "vlm", "image"):
                 for k, v in (body.get(organ) or {}).items():
                     if k in DEFAULTS[organ]:
-                        if k == "base_url" and v == "":
+                        if k == "base_url" and v == "" and organ in ("stt", "tts"):
+                            cur[organ][k] = ""              # blank ears/mouth = built-in mini (owner 1/1)
+                        elif k == "base_url" and v == "":
                             continue          # "" from UI = field not shown; never brick an organ with empties
                         cur[organ][k] = v
             for k, v in (body.get("keys") or {}).items():

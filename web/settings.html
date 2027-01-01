@@ -16,6 +16,7 @@
   header img { width:12vmin; height:12vmin; border-radius:50%; object-fit:cover; border:2px solid var(--accent); }
   header .who h1 { font-size:clamp(19px,3.4vmin,26px); letter-spacing:.12em; }
   header .who a { color:var(--accent); text-decoration:none; font-size:clamp(13px,2.2vmin,15px); }
+  ::selection { background:color-mix(in srgb, var(--accent) 32%, transparent); }
   ::-webkit-scrollbar { width:6px; }
   ::-webkit-scrollbar-thumb { background:#2a2a33; border-radius:3px; }
   ::-webkit-scrollbar-track { background:transparent; }
@@ -31,6 +32,9 @@
                   color:var(--ink); font-size:clamp(16px,2.6vmin,18px); padding:1.6vmin 2.2vmin; outline:none;
                   min-height:48px; }
   select:focus, input:focus { border-color:var(--accent); }
+  select:focus-visible, input:focus-visible, summary:focus-visible,
+  .btn:focus-visible, #face-clear:focus-visible, #save:focus-visible, header .who a:focus-visible {
+    outline:2px solid var(--accent); outline-offset:2px; }
   select { appearance:none; background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),
            linear-gradient(135deg,var(--dim) 50%,transparent 50%); background-position:calc(100% - 22px) 50%,calc(100% - 14px) 50%;
            background-size:8px 8px; background-repeat:no-repeat; }
@@ -43,6 +47,7 @@
   .tag.out { background:#331226; color:var(--bad); }
   details { border-top:1px solid var(--line); }
   details:first-of-type { border-top:none; }
+  details summary:hover { background:rgba(180,138,224,.06); border-radius:12px; }
   details summary { list-style:none; display:flex; align-items:center; gap:2.4vmin; cursor:pointer;
                     padding:3vmin .4vmin; min-height:48px; font-size:clamp(15px,2.6vmin,17px); }
   summary::-webkit-details-marker { display:none; }
@@ -61,9 +66,12 @@
            font-size:clamp(14px,2.4vmin,16px); display:none; white-space:nowrap; }
   .btn { background:#191922; color:var(--ink); border:1px solid var(--line); border-radius:12px;
          min-height:48px; padding:0 3vmin; font-size:clamp(15px,2.5vmin,17px); cursor:pointer; width:100%; margin-top:2vmin; }
+  .btn:hover { border-color:color-mix(in srgb, var(--accent) 55%, var(--line)); }
   .btn:active { border-color:var(--accent); }
   .hint { color:var(--dim); font-size:clamp(12px,2vmin,13.5px); margin-top:1.6vmin; line-height:1.6; }
-#face-clear{min-height:44px;width:100%;background:#171221;color:#cbbfd8;border:1px solid #322743;border-radius:12px;font:inherit;margin-top:10px}
+#face-clear{min-height:44px;width:100%;background:#171221;color:#cbbfd8;border:1px solid #322743;border-radius:12px;font:inherit;margin-top:10px;cursor:pointer;transition:border-color .15s}
+  #face-clear:hover{border-color:var(--accent)}
+  #save:hover{filter:brightness(1.07)} #save:active{filter:brightness(.9)}
 </style>
 </head>
 <body>
@@ -79,7 +87,7 @@
 <div class="card" id="langcard">
   <h2 data-i18n="lang_card"></h2>
   <div style="margin-bottom:1vmin"><select id="lang-sel" onchange="setLang(this.value)"></select></div>
-  <div class="xv" data-i18n="lang_hint"></div>
+  <div class="hint" data-i18n="lang_hint"></div>
 </div>
 
 <div class="card">
