@@ -363,6 +363,18 @@ def calendar_feed(cfg):
         return {"ok": False, "msg": "讀日曆失敗：" + err_clean(e)}
 
 
+def _organ_probe(base, model):
+    """Ears/mouth liveness. OpenAI-shaped services (any /v1 base: CrispASR, the
+    mini organ, most stacks) answer GET /v1/models — presence check, because
+    their listed model ids need not equal the audio-endpoint's model string
+    (CrispASR lists gguf paths). Non-/v1 bases keep the Triton-style name
+    check. A wrong model still fails loudly on real use; vitals say 'alive'."""
+    b = base.rstrip("/")
+    if b == ORGAN_MINI.rstrip("/") or b.endswith("/v1"):
+        return b + "/models"
+    return b + "/v2/models/" + model
+
+
 def probes(cfg):
     """Vitals derived from organs config (single source of truth)."""
     p = {}
@@ -377,8 +389,7 @@ def probes(cfg):
     if _live("llm"):
         p["llm"] = _live("llm").replace("/v1", "") + "/health"
     if _live("stt"):
-        u = _live("stt")
-        p["stt"] = u.rstrip("/") + "/models" if u == ORGAN_MINI else u.replace("/v1", "") + "/v2/models/" + cfg["stt"]["model"]
+        p["stt"] = _organ_probe(_live("stt"), cfg["stt"]["model"])
     if _live("vlm"):
         vb = _live("vlm")
         if vb.rstrip("/").endswith("/v1"):        # openai-compatible eye (basalt etc.): confirm the model in /v1/models
@@ -386,8 +397,7 @@ def probes(cfg):
         else:
             p["vlm"] = vb.replace("/v1", "") + "/v2/models/" + cfg["vlm"]["model"]
     if _live("tts"):
-        u = _live("tts")
-        p["tts"] = u.rstrip("/") + "/models" if u == ORGAN_MINI else u.replace("/v1", "") + "/v2/models/" + cfg["tts"]["model"]
+        p["tts"] = _organ_probe(_live("tts"), cfg["tts"]["model"])
     if _live("image"):
         p["image"] = _live("image").replace("/v1", "").rstrip("/") + "/"
     return p
@@ -583,7 +593,7 @@ def run_brain(cfg, profile_name, user_text, mode="chat"):
     base = b.get("base_url") or cfg["llm"].get("base_url", "")
     key = b.get("key") or cfg["keys"].get("llm", "")
     model = b.get("model") or cfg["llm"].get("model") or "default"
-    timeout = b.get("timeout", 120)
+    timeout = b.get("timeout", 170)        # slow shared brains: land inside the page's 180 s safety latch
     gen = int((cfg.get("log_cut") or {}).get(profile_name) or 0)
     session = "koai-" + profile_name + (("-%d" % gen) if gen else "")   # clear = new agent generation
     persona = prof.get("persona", "You are a helpful desk companion.")
